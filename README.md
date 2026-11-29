@@ -225,3 +225,32 @@ Track per batch: `batch_id`, `source_topic`, `record_count_received`, `record_co
 - [ ] Dashboard shows analytics, batch status, and last refresh time.
 - [ ] Failure and retry scenarios are tested for all three streams independently.
 - [ ] The platform starts with documented Docker Compose commands.
+
+---
+
+## Running with Docker Compose
+
+Start Kafka, PostgreSQL, Redis, the FastAPI ingestion service, the PySpark streaming pipeline, and the Streamlit dashboard:
+
+```bash
+docker compose up --build -d
+```
+
+- **FastAPI ingestion API:** `http://localhost:8000/docs`
+- **Streamlit analytics dashboard:** `http://localhost:8501`
+- **Kafka topics used:** `application-event-risk-monitoring` (raw input) and `validated-event` (validated stream)
+
+Stream simulated loan applications to the API:
+
+```bash
+python source/simulator.py --limit 200 --delay 0.1
+```
+
+## Running Python Entrypoint Directly
+
+```bash
+python app.py --mode pipeline   # Run PySpark Validation, Data Store, and Compute streams
+python app.py --mode api        # Run FastAPI ingestion & query server
+python app.py --mode all        # Run API + PySpark pipeline together
+```
+

@@ -1,0 +1,91 @@
+name: CreditFlow CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test-and-integration:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: creditflow
+          POSTGRES_USER: creditflow
+          POSTGRES_PASSWORD: creditflow
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U creditflow -d creditflow"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: creditflow
+      POSTGRES_USER: creditflow
+      POSTGRES_PASSWORD: creditflow
+      REDIS_HOST: localhost
+      REDIS_PORT: 6379
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17 for PySpark
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Compile-check all Python files
+        run: |
+          python -m py_compile app.py dashboard/app.py source/simulator.py src/*.py tests/*.py
+
+      - name: Verify dashboard and entrypoint imports
+        run: |
+          python -c "import app; from dashboard.app import CreditRiskDashboard; print('Imports OK')"
+
+      - name: Run full test suite (API, Validation, PySpark ETL/Analytics, Postgres, Redis, Pipeline)
+        run: |
+          pytest -v tests/test_creditflow.py
+
+  docker-build-check:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate docker-compose configuration
+        run: |
+          docker compose config -q
+
+      - name: Build application Docker image
+        run: |
+          docker build -t creditflow:ci .

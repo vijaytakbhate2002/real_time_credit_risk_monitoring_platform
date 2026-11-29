@@ -1,6 +1,9 @@
 env
 dev_env
-*test*
 *temp*
 *.csv
 .env
+__pycache__/
+*.py[cod]
+checkpoints/
+.pytest_cache/

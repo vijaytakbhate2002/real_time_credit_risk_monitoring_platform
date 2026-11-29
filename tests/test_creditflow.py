@@ -5,10 +5,15 @@ import json
 import os
 import shutil
 import socket
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
+
+ROOT_DIR = Path(__file__).resolve().parent.parent
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
 
 from fastapi import HTTPException
 
@@ -344,10 +349,11 @@ class TestPySparkBatchAndAnalytics(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         from src.compute import CreditRiskAnalytics, CreditRiskETL
+        from src.config import SparkConfig
         from src.pipeline import SparkSessionFactory
         from src.validation import validate_batch
 
-        cls.spark = SparkSessionFactory.build()
+        cls.spark = SparkSessionFactory.build(SparkConfig(kafka_package=""))
         cls.etl = CreditRiskETL()
         cls.analytics = CreditRiskAnalytics()
         cls.validate_batch = staticmethod(validate_batch)

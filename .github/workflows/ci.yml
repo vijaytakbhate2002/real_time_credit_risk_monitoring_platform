@@ -73,7 +73,7 @@ jobs:
 
       - name: Run full test suite (API, Validation, PySpark ETL/Analytics, Postgres, Redis, Pipeline)
         run: |
-          pytest -v tests/test_creditflow.py
+          python -m pytest -v tests/test_creditflow.py
 
   docker-build-check:
     runs-on: ubuntu-latest

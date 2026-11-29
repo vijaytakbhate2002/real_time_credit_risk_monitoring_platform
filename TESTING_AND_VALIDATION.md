@@ -117,7 +117,7 @@ status    application_id topic
 published APP-MANUAL-001 application-event-risk-monitoring
 ```
 
-A payload missing `application_id` returned a validation error. The README's invalid-feature test (negative `AMT_CREDIT`) is expected to be rejected by application validation; do not treat a successful HTTP publication as a successful downstream processing result.
+A payload missing `application_id` returned a validation error. The invalid-feature test (negative `AMT_CREDIT`) in [SETUP_AND_RUN_README.md](SETUP_AND_RUN_README.md) is expected to be rejected by application validation; do not treat a successful HTTP publication as a successful downstream processing result.
 
 ## 5. Kafka and validation stream checks
 
@@ -208,6 +208,15 @@ docker exec creditflow-redis redis-cli LRANGE creditflow:pipeline:history -5 -1
 
 The five-record run produced a `compute-1` trend with 5 batch applications, 1,500,000 requested credit, and 5 total portfolio applications. The Redis analytics snapshot also reported 5 received, 5 processed, and 0 rejected records. The compute micro-batch interval is approximately 30 seconds; actual processing can take longer due to Spark startup and work.
 
+### PostgreSQL storage check (pending capture)
+
+PostgreSQL persistence via `DataStoreStream` (`validated_applications` and `batch_manifests`) was not captured in this manual session. To verify PostgreSQL directly, run:
+
+```powershell
+docker exec -it creditflow-postgres psql -U creditflow -d creditflow -c "SELECT COUNT(*) AS total_apps FROM validated_applications;"
+docker exec -it creditflow-postgres psql -U creditflow -d creditflow -c "SELECT batch_id, record_count_received, record_count_processed, status, processing_completed_at FROM batch_manifests ORDER BY processing_completed_at DESC LIMIT 5;"
+```
+
 ## 8. Sixth application follow-up
 
 After the five-record run, a sixth unique ID, `APP-MANUAL-006`, was submitted with the same feature values as the earlier manual sample:
@@ -223,7 +232,7 @@ After the five-record run, a sixth unique ID, `APP-MANUAL-006`, was submitted wi
 - Employment days: -637
 - No occupation or external-score features were supplied
 
-The Redis value provided after the sixth submission still showed **5 applications**, the original five-record totals, `compute-1`, and the original `13:04:05.709569+00:00` refresh timestamp. That is stale relative to the sixth submission and means the sixth application's downstream inclusion was **not demonstrated by this output**. Possible causes include capturing Redis before the next micro-batch, a validation/compute consumer or pipeline issue, or a pipeline that was still using an earlier state. Do not claim that the sixth update passed until a new snapshot confirms it.
+The Redis value provided after the sixth submission still showed **5 applications**, the original five-record totals, `compute-1`, and the original `13:04:05.709569+00:00` refresh timestamp. That is stale relative to the sixth submission and means the sixth application's downstream inclusion was **not demonstrated by this output**. Because `ValidationStream` triggers every 10 seconds and `ComputeStream` triggers every 30 seconds, an event can take up to ~40 seconds end-to-end before Redis refreshes. Other possible causes include a validation/compute consumer or pipeline issue, or a pipeline still using an earlier state. Do not claim that the sixth update passed until a new snapshot confirms it.
 
 If the sixth event is incorporated exactly once alongside the five existing unique applications, expected results are:
 
@@ -301,10 +310,12 @@ Delete persistent volumes, PostgreSQL records, and Spark checkpoint/state for a 
 docker compose down -v
 ```
 
-For the project’s automated tests, follow the main setup guide and run:
+For the project’s automated tests, follow [SETUP_AND_RUN_README.md](SETUP_AND_RUN_README.md) and run:
 
 ```powershell
 python -m unittest discover -s tests -v
+# or with pytest:
+python -m pytest -v tests/test_creditflow.py
 ```
 
 This report records the **manual** tests and observed results above; it does not assert that the automated test suite was run as part of this manual session.
